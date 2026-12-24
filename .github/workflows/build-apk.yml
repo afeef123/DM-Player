@@ -26,27 +26,13 @@ jobs:
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '21'
 
-      - name: Configure Maven Central mirror (avoid HTTP 429)
+      - name: Configure Maven Central mirror
         run: |
           mkdir -p ~/.gradle/init.d
-          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
-          allprojects {
-              repositories {
-                  all { ArtifactRepository repo ->
-                      if (repo instanceof MavenArtifactRepository) {
-                          def url = repo.url.toString()
-                          if (url.startsWith('https://repo.maven.apache.org/maven2') ||
-                              url.startsWith('https://repo1.maven.org/maven2')) {
-                              repo.url = 'https://maven-central.storage-download.googleapis.com/maven2/'
-                          }
-                      }
-                  }
-              }
-          }
-          EOF
+          printf "allprojects { repositories { all { repo -> if (repo instanceof MavenArtifactRepository) { def u = repo.url.toString(); if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) { repo.url = 'https://maven-central.storage-download.googleapis.com/maven2/' } } } } }\n" > ~/.gradle/init.d/maven-mirror.gradle
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -57,4 +43,21 @@ jobs:
         working-directory: ${{ steps.src.outputs.dir }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Rename
+      - name: Rename and stage APK
+        run: |
+          mkdir -p dist
+          OUT="${{ steps.src.outputs.dir }}/app/build/outputs/apk/release"
+          [ -f "$OUT/app-arm64-v8a-release.apk" ] && cp "$OUT/app-arm64-v8a-release.apk" dist/DM-Player-v4.3.0-arm64.apk || true
+          if [ -f "$OUT/app-universal-release.apk" ]; then
+            cp "$OUT/app-universal-release.apk" dist/DM-Player-v4.3.0.apk
+          elif [ -f "$OUT/app-release.apk" ]; then
+            cp "$OUT/app-release.apk" dist/DM-Player-v4.3.0.apk
+          fi
+          ls -lh dist/
+
+      - name: Upload DM Player APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DM-Player-v4.3.0-APK
+          path: dist/*.apk
+          retention-days: 30
