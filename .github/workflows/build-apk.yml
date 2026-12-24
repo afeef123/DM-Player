@@ -13,26 +13,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack ZIP if present
+      - name: Unpack ZIP & configure Maven mirror
         id: src
         run: |
           if [ -f DM-Player-Android.zip ]; then
             unzip -q -o DM-Player-Android.zip -d build_src
-            echo "dir=build_src/PlayForge-Android" >> "$GITHUB_OUTPUT"
+            DIR="build_src/PlayForge-Android"
           else
-            echo "dir=." >> "$GITHUB_OUTPUT"
+            DIR="."
           fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }|g' "$DIR/settings.gradle.kts"
+          ls -la "$DIR"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Configure Maven Central mirror
-        run: |
-          mkdir -p ~/.gradle/init.d
-          printf "allprojects { repositories { all { repo -> if (repo instanceof MavenArtifactRepository) { def u = repo.url.toString(); if (u.startsWith('https://repo.maven.apache.org/maven2') || u.startsWith('https://repo1.maven.org/maven2')) { repo.url = 'https://maven-central.storage-download.googleapis.com/maven2/' } } } } }\n" > ~/.gradle/init.d/maven-mirror.gradle
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -41,7 +39,7 @@ jobs:
 
       - name: Build DM Player APK
         working-directory: ${{ steps.src.outputs.dir }}
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRelease --no-daemon
 
       - name: Rename and stage APK
         run: |
