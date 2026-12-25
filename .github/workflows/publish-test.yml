@@ -61,7 +61,7 @@ jobs:
           sudo chown "$USER" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          sdkmanager 'emulator' 'system-images;android-33;google_apis;x86_64'
+          timeout 300 sdkmanager 'emulator' 'system-images;android-33;google_apis;x86_64'
           echo no | avdmanager create avd -n capture -k 'system-images;android-33;google_apis;x86_64' -d pixel_5
       - name: Capture DM Player screens
         run: |
@@ -97,9 +97,10 @@ jobs:
           adb exec-out screencap -p > shots/settings.png
           adb shell input keyevent 4
           sleep 2
-          adb shell am start -W -a android.intent.action.VIEW -d file:///sdcard/Movies/Motion/Motion.mp4 -t video/mp4 -n $pkg/.PlayerActivity
+          adb shell am start -W -a android.intent.action.VIEW -d file:///sdcard/Movies/Motion/Motion.mp4 -t video/mp4 -n $pkg/.MainActivity
           sleep 2
           adb exec-out screencap -p > shots/player.png
+          adb shell dumpsys activity activities | grep -i mResumedActivity || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
