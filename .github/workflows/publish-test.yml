@@ -43,7 +43,9 @@ jobs:
           done
           sha256sum -c ../SHA256SUMS.txt
   screenshots:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     timeout-minutes: 14
     steps:
       - uses: actions/download-artifact@v4
@@ -62,12 +64,20 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           timeout 300 sdkmanager 'emulator' 'system-images;android-33;google_apis;x86_64'
-          echo no | avdmanager create avd -n capture -k 'system-images;android-33;google_apis;x86_64' -d pixel_5
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n capture -k 'system-images;android-33;google_apis;x86_64' -d pixel_5 -p "$ANDROID_AVD_HOME/capture.avd"
+          if [ ! -f "$ANDROID_AVD_HOME/capture.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/capture.avd\ntarget=android-33\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/capture.ini"
+          fi
+          ls -l "$ANDROID_AVD_HOME/capture.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds
       - name: Capture DM Player screens
         run: |
           set -e
           mkdir shots
-          "$ANDROID_HOME/emulator/emulator" -avd capture -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd capture -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > emulator.log 2>&1 &
+          sleep 5
+          kill -0 $! 2>/dev/null || { tail -50 emulator.log; exit 1; }
           timeout 150 adb wait-for-device || { tail -50 emulator.log; exit 1; }
           timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
           adb shell input keyevent 82
