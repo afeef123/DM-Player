@@ -2,7 +2,7 @@ name: Build DM Player Release
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'fix/**' ]
   workflow_dispatch:
 
 jobs:
@@ -40,9 +40,11 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release.jks"
             echo "path=${{ github.workspace }}/release.jks" >> "$GITHUB_OUTPUT"
+            echo "allow_debug=false" >> "$GITHUB_OUTPUT"
           else
-            echo "WARNING: KEYSTORE_BASE64 secret not set; falling back to debug signing (DO NOT upload debug-signed artifacts to Google Play)."
+            echo "::warning::KEYSTORE_BASE64 secret not set; passing -PallowDebugRelease=true for CI test build (DO NOT upload debug-signed artifacts to Google Play)."
             echo "path=" >> "$GITHUB_OUTPUT"
+            echo "allow_debug=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up JDK 21
@@ -56,6 +58,11 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      - name: Run Unit Tests & Android Lint
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: |
+          gradle :app:testDebugUnitTest :app:lintDebug --no-daemon
+
       - name: Build Release APK & AAB
         working-directory: ${{ steps.src.outputs.dir }}
         env:
@@ -64,8 +71,12 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          gradle :app:assembleRelease --no-daemon
-          gradle :app:bundleRelease --no-daemon
+          EXTRA_ARGS=""
+          if [ "${{ steps.ks.outputs.allow_debug }}" = "true" ]; then
+            EXTRA_ARGS="-PallowDebugRelease=true"
+          fi
+          gradle :app:assembleRelease $EXTRA_ARGS --no-daemon
+          gradle :app:bundleRelease $EXTRA_ARGS --no-daemon
 
       - name: Read app versionName
         id: ver
@@ -92,6 +103,17 @@ jobs:
           [ -f "$MAP_OUT" ] && cp "$MAP_OUT" dist/mapping.txt || true
           (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -lh dist/
+
+      - name: Upload Test & Lint Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DM-Player-v${{ steps.ver.outputs.name }}-Reports
+          path: |
+            ${{ steps.src.outputs.dir }}/app/build/reports/tests/testDebugUnitTest/**
+            ${{ steps.src.outputs.dir }}/app/build/reports/lint-results-debug.html
+            ${{ steps.src.outputs.dir }}/app/build/reports/lint-results-debug.xml
+          retention-days: 14
 
       - name: Upload DM Player Release Artifacts
         uses: actions/upload-artifact@v4
