@@ -63,7 +63,9 @@ jobs:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease :app:bundleRelease --no-daemon
+        run: |
+          gradle :app:assembleRelease --no-daemon
+          gradle :app:bundleRelease --no-daemon
 
       - name: Read app versionName
         id: ver
