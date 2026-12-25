@@ -1,4 +1,4 @@
-name: Build DM Player APK
+name: Build DM Player Release
 
 on:
   push:
@@ -13,18 +13,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack ZIP & configure Maven mirror
+      - name: Unpack ZIP if present
         id: src
         run: |
           if [ -f DM-Player-Android.zip ]; then
+            rm -rf build_src
             unzip -q -o DM-Player-Android.zip -d build_src
-            DIR="build_src/PlayForge-Android"
+            if [ -f build_src/app/build.gradle.kts ]; then
+              DIR="build_src"
+            elif [ -f build_src/PlayForge-Android/app/build.gradle.kts ]; then
+              DIR="build_src/PlayForge-Android"
+            else
+              echo "ERROR: Could not locate app/build.gradle.kts inside DM-Player-Android.zip"
+              exit 1
+            fi
           else
             DIR="."
           fi
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }|g' "$DIR/settings.gradle.kts"
-          ls -la "$DIR"
+
+      - name: Decode release keystore if configured
+        id: ks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release.jks"
+            echo "path=${{ github.workspace }}/release.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "WARNING: KEYSTORE_BASE64 secret not set; falling back to debug signing (DO NOT upload debug-signed artifacts to Google Play)."
+            echo "path=" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -32,30 +51,49 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.11.1'
 
-      - name: Build DM Player APK
+      - name: Build Release APK & AAB
         working-directory: ${{ steps.src.outputs.dir }}
-        run: gradle :app:assembleRelease --no-daemon
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ steps.ks.outputs.path }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease :app:bundleRelease --no-daemon
 
-      - name: Rename and stage APK
+      - name: Read app versionName
+        id: ver
+        run: |
+          VER=$(grep -E 'versionName\s*=' "${{ steps.src.outputs.dir }}/app/build.gradle.kts" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          [ -n "$VER" ] || VER="unknown"
+          echo "name=$VER" >> "$GITHUB_OUTPUT"
+          echo "Detected versionName: $VER"
+
+      - name: Stage Release Artifacts & SHA-256 Checksums
         run: |
           mkdir -p dist
-          OUT="${{ steps.src.outputs.dir }}/app/build/outputs/apk/release"
-          [ -f "$OUT/app-arm64-v8a-release.apk" ] && cp "$OUT/app-arm64-v8a-release.apk" dist/DM-Player-v4.3.0-arm64.apk || true
-          if [ -f "$OUT/app-universal-release.apk" ]; then
-            cp "$OUT/app-universal-release.apk" dist/DM-Player-v4.3.0.apk
-          elif [ -f "$OUT/app-release.apk" ]; then
-            cp "$OUT/app-release.apk" dist/DM-Player-v4.3.0.apk
+          VER="${{ steps.ver.outputs.name }}"
+          APK_OUT="${{ steps.src.outputs.dir }}/app/build/outputs/apk/release"
+          AAB_OUT="${{ steps.src.outputs.dir }}/app/build/outputs/bundle/release"
+          MAP_OUT="${{ steps.src.outputs.dir }}/app/build/outputs/mapping/release/mapping.txt"
+          [ -f "$APK_OUT/app-arm64-v8a-release.apk" ] && cp "$APK_OUT/app-arm64-v8a-release.apk" "dist/DM_Player_v${VER}_arm64_Release.apk" || true
+          if [ -f "$APK_OUT/app-universal-release.apk" ]; then
+            cp "$APK_OUT/app-universal-release.apk" "dist/DM_Player_v${VER}_Release.apk"
+          elif [ -f "$APK_OUT/app-release.apk" ]; then
+            cp "$APK_OUT/app-release.apk" "dist/DM_Player_v${VER}_Release.apk"
           fi
+          [ -f "$AAB_OUT/app-release.aab" ] && cp "$AAB_OUT/app-release.aab" "dist/DM_Player_v${VER}_Release.aab" || true
+          [ -f "$MAP_OUT" ] && cp "$MAP_OUT" dist/mapping.txt || true
+          (cd dist && sha256sum * > SHA256SUMS.txt)
           ls -lh dist/
 
-      - name: Upload DM Player APK Artifact
+      - name: Upload DM Player Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: DM-Player-v4.3.0-APK
-          path: dist/*.apk
+          name: DM-Player-v${{ steps.ver.outputs.name }}-Release
+          path: dist/*
           retention-days: 30
