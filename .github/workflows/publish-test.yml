@@ -58,7 +58,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
           for pair in 'Motion:testsrc2' 'Patterns:mandelbrot' 'Studio:rgbtestsrc'; do
-            ffmpeg -loglevel error -f lavfi -i "${pair#*:}=size=640x360:rate=12" -t 12 -pix_fmt yuv420p -preset ultrafast "${pair%:*}.mp4"
+            ffmpeg -loglevel error -f lavfi -i "${pair#*:}=size=640x360:rate=12" -t 36 -pix_fmt yuv420p -preset ultrafast "${pair%:*}.mp4"
           done
           sudo chown "$USER" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -83,14 +83,24 @@ jobs:
           adb shell input keyevent 82
           adb install -g DM_Player_v7.10.41_Release.apk
           for f in *.mp4; do
-            adb shell mkdir -p /sdcard/Movies/"${f%.mp4}"
-            dest=/sdcard/Movies/${f%.mp4}/$f
-            adb push "$f" "$dest"
-            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$dest
+            uri=$(adb shell content insert --uri content://media/external/video/media --bind _display_name:s:$f --bind mime_type:s:video/mp4 --bind relative_path:s:Movies/${f%.mp4}/ | tr -d '\r' | grep -o 'content://[^ ]*' || true)
+            if [ -z "$uri" ]; then
+              id=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name | tr -d '\r' | grep "$f" | head -1 | sed -E 's/.*_id=([0-9]+).*/\1/' || true)
+              uri="content://media/external/video/media/$id"
+            fi
+            if [[ "$uri" =~ /[0-9]+$ ]]; then
+              adb shell content write --uri "$uri" < "$f"
+              adb shell content update --uri "$uri" --bind is_pending:i:0
+            else
+              adb push "$f" /sdcard/Movies/$f
+              adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/$f
+            fi
           done
+          sleep 8
+          adb shell content query --uri content://media/external/video/media --projection _id:_display_name:_size:duration
           pkg=com.afeef123.playforge
           adb shell am start -W -n $pkg/.MainActivity
-          sleep 7
+          sleep 15
           adb exec-out screencap -p > shots/library.png
           adb shell uiautomator dump /sdcard/ui.xml
           adb pull /sdcard/ui.xml .
@@ -107,8 +117,12 @@ jobs:
           adb exec-out screencap -p > shots/settings.png
           adb shell input keyevent 4
           sleep 2
-          adb shell am start -W -a android.intent.action.VIEW -d file:///sdcard/Movies/Motion/Motion.mp4 -t video/mp4 -n $pkg/.MainActivity
-          sleep 2
+          id=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name | tr -d '\r' | grep 'Motion.mp4' | head -1 | sed -E 's/.*_id=([0-9]+).*/\1/' || true)
+          adb shell am start -W -a android.intent.action.VIEW -d content://media/external/video/media/$id -t video/mp4 -n $pkg/.MainActivity
+          sleep 9
+          adb exec-out screencap -p > shots/video.png
+          adb shell input tap 170 680
+          sleep 1
           adb exec-out screencap -p > shots/player.png
           adb shell dumpsys activity activities | grep -i mResumedActivity || true
       - uses: actions/upload-artifact@v4
