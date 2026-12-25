@@ -28,6 +28,18 @@ Android 7.0+ &nbsp; · &nbsp; No ads or analytics &nbsp; · &nbsp; No `INTERNET`
 
 Open the downloaded APK on your Android device and follow the installation prompts. Choose the videos DM Player can access when you first open the app.
 
+## Screenshots
+
+<div align="center">
+
+<img src="library.png" width="38%" alt="Library with three sample video folders">&nbsp;&nbsp;
+<img src="settings.png" width="38%" alt="Settings for playback, decoding, audio, subtitles and gestures">
+
+**Library** &nbsp; · &nbsp; **Settings**  
+Android 13 emulator · Sample videos
+
+</div>
+
 ## Key features
 
 - **Playback engine** — Media3 and NextLib (FFmpeg) with HW, HW+ and multi-core SW decoding, codec compatibility caching and automatic decoder fallback.
