@@ -17,7 +17,7 @@ Android 7.0+ &nbsp; · &nbsp; No ads or analytics &nbsp; · &nbsp; No `INTERNET`
 
 **DM Player** is a privacy-first Android video player for your local files. Browse folders, switch audio tracks and subtitles, or resume a video with one tap. Playback and settings work entirely offline.
 
-## Download v7.10.41
+## Download v7.10.41 · test build
 
 | APK | Choose this version if… |
 | --- | --- |
@@ -67,13 +67,32 @@ Video access lets DM Player build your local library. The packaged app declares 
 
 ## Build from source
 
-Extract [DM-Player-Android.zip](DM-Player-Android.zip) and open the `PlayForge-Android` folder in Android Studio. The [Android build workflow](.github/workflows/build-apk.yml) uses JDK 21 and Gradle 8.11.1.
+Install JDK 21, Gradle 8.11.1 and Android SDK Platform 36. Set `ANDROID_HOME` to your SDK directory. From the repository root, run the following in a clean workspace.
 
 ```sh
-gradle :app:assembleRelease
+python3 check_source.py
+unzip DM-Player-Android.zip -d build_src
+cd build_src/PlayForge-Android
+gradle :app:assembleDebug
 ```
 
-APK output goes to `app/build/outputs/apk/release/`. Local builds use debug signing unless a release keystore is configured.
+You can also open the extracted project in Android Studio. Find debug APKs in `app/build/outputs/apk/debug/`. The [release workflow](.github/workflows/build-apk.yml) uses debug signing when a release keystore is absent.
+
+## Development
+
+The [source archive](DM-Player-Android.zip) contains the Android project. Inside `app/src/main/java/com/afeef123/playforge/`, start with these files.
+
+| Area | Files |
+| --- | --- |
+| Launch and playback | `MainActivity.kt`, `PlayerActivity.kt`, `ui/screens/PlayerScreen.kt` |
+| Codec selection | `decoder/DecoderEngine.kt` |
+| Library and resume | `data/VideoRepository.kt`, `data/db/PlayForgeDatabase.kt` |
+| Settings and navigation | `ui/screens/SettingsScreen.kt`, `ui/screens/AboutScreen.kt` |
+
+[Contribute or report an issue](CONTRIBUTING.md) · [Run the playback checks](TESTING.md) · [Review dependency notices](THIRD_PARTY.md)
+
+## License
+
+The original DM Player source code by Muhammed Afeef is available under the [MIT License](LICENSE). Third-party components retain their own licenses. This grant covers neither third-party assets nor rights to the DM Player brand.
 
 Maintained by [Muhammed Afeef](https://github.com/afeef123).
-
