@@ -24,7 +24,7 @@ Android 7.0+ &nbsp; · &nbsp; No ads or analytics &nbsp; · &nbsp; No `INTERNET`
 | [Universal · 60 MB](https://github.com/afeef123/DM-Player/releases/download/v7.10.41-test.1/DM-Player.apk) | You’re unsure which processor your device uses. |
 | [ARM64 · 18 MB](https://github.com/afeef123/DM-Player/releases/download/v7.10.41-test.1/DM-Player-arm64.apk) | Your phone runs 64-bit ARM Android and you prefer a smaller download. |
 
-> **Test build** · These APKs are debug-signed. Android requires a matching signing key for updates. Back up your data, including vault files, before removing an existing installation.
+> **Test build** · These APKs are debug-signed. Android requires a matching signing key for updates. Back up your data before removing an existing installation.
 
 Open the downloaded APK on your Android device and follow the installation prompts. Choose the videos DM Player can access when you first open the app.
 
@@ -46,8 +46,7 @@ Android 13 emulator · Sample videos
 - **Per-video resume** — Room stores your position for each video. Tap the floating Resume button on the home screen to continue watching.
 - **Formats and subtitles** — MP4, MKV, H.264, HEVC (10-bit/HDR), VP8, VP9, AV1, FFmpeg audio codecs and selectable audio and subtitle tracks. Codec and HDR support depend on the device.
 - **Viewing modes** — Choose `AUTO`, `FIT`, `FILL_CROP`, `STRETCH` or `ORIGINAL`.
-- **Controls** — Gestures, screen lock, playback speed, sleep timer, picture-in-picture and background audio.
-- **Private Vault** — Store encrypted videos locally and unlock with biometrics on supported devices.
+- **Controls** — Gestures, screen lock, playback speed, A–B repeat, sleep timer, picture-in-picture and background audio.
 - **Appearance** — Material 3, customizable accent themes and compact smoked-glass playback controls.
 
 ## Permissions
@@ -62,12 +61,12 @@ Video access lets DM Player build your local library. The packaged app declares 
 | Playback | AndroidX Media3 `1.11.2`, NextLib `1.11.1-0.19.0` |
 | Local storage | Room `2.8.0`, Preferences DataStore `1.3.0` |
 | Thumbnails | Coil `2.7.0` |
-| Android | minSdk 24 · targetSdk 35 · compileSdk 36 |
+| Android | minSdk 24 · targetSdk 36 · compileSdk 36 |
 | Release build | R8 and resource shrinking |
 
 ## Build from source
 
-Install JDK 21, Gradle 8.11.1 and Android SDK Platform 36. Set `ANDROID_HOME` to your SDK directory. From the repository root, run the following in a clean workspace.
+Install JDK 21, Gradle 8.11.1 and Android SDK Platform 36. Set `ANDROID_HOME` to your SDK directory. Source archive version: `v7.10.57` (Build `124`). From the repository root, run the following in a clean workspace.
 
 ```sh
 python3 check_source.py
@@ -76,7 +75,7 @@ cd build_src/PlayForge-Android
 gradle :app:assembleDebug
 ```
 
-You can also open the extracted project in Android Studio. Find debug APKs in `app/build/outputs/apk/debug/`. The [release workflow](.github/workflows/build-apk.yml) uses debug signing when a release keystore is absent.
+You can also open the extracted project in Android Studio. Find debug APKs in `app/build/outputs/apk/debug/`. The [release workflow](.github/workflows/build-apk.yml) only falls back to debug signing when explicitly passed `-PallowDebugRelease=true` and a release keystore is absent.
 
 ## Development
 
