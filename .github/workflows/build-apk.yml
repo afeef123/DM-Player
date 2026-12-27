@@ -13,6 +13,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Check source archive integrity
+        run: |
+          if [ -f DM-Player-Android.zip ] && [ -f check_source.py ]; then
+            python3 check_source.py DM-Player-Android.zip
+          fi
+
       - name: Unpack ZIP if present
         id: src
         run: |

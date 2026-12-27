@@ -46,8 +46,9 @@ Android 13 emulator · Sample videos
 - **Per-video resume** — Room stores your position for each video. Tap the floating Resume button on the home screen to continue watching.
 - **Formats and subtitles** — MP4, MKV, H.264, HEVC (10-bit/HDR), VP8, VP9, AV1, FFmpeg audio codecs and selectable audio and subtitle tracks. Codec and HDR support depend on the device.
 - **Viewing modes** — Choose `AUTO`, `FIT`, `FILL_CROP`, `STRETCH` or `ORIGINAL`.
-- **Controls** — Gestures, screen lock, playback speed, A–B repeat, sleep timer, picture-in-picture and background audio.
-- **Appearance** — Material 3, customizable accent themes and compact smoked-glass playback controls.
+- **Controls** — Gestures, screen lock, playback speed, A–B repeat, bookmarks (add, jump, remove), sleep timer, picture-in-picture and background media service.
+- **Equalizer & Offline Backup** — 10-band EQ with custom presets, auto audio-route switching, per-video memory, and local JSON backup/restore for settings, playlists, favourites and bookmarks.
+- **Localization & Appearance** — English, Malayalam and Hindi strings, Material 3, customizable accent themes and compact smoked-glass playback controls.
 
 ## Permissions
 
